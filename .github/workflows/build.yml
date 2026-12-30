@@ -1,0 +1,31 @@
+name: Build CUSTOM RYZU
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: |
+          ls -la
+          for z in *.zip; do
+            if [ -f "$z" ] && unzip -Z1 "$z" | grep -qx 'settings.gradle'; then ZIP="$z"; fi
+          done
+          if [ -z "$ZIP" ]; then echo "::error::ZIP proyek CUSTOM RYZU belum ada di repository"; exit 1; fi
+          unzip -o "$ZIP" -d project
+          cd project
+          JAR=$(ls $ANDROID_HOME/platforms/*/android.jar | sort -V | tail -1)
+          D8=$(ls $ANDROID_HOME/build-tools/*/d8 | sort -V | tail -1)
+          mkdir -p kelas dex app/src/main/assets
+          javac --release 8 -cp "$JAR" -d kelas template/RgbTextView.java
+          $D8 --min-api 21 --lib "$JAR" --output dex $(find kelas -name '*.class')
+          cp dex/classes.dex app/src/main/assets/template.dex
+          gradle assembleDebug
+          mkdir ../hasil
+          cp app/build/outputs/apk/debug/app-debug.apk ../hasil/CUSTOM_RYZU.apk
+          unzip ../hasil/CUSTOM_RYZU.apk 'classes*.dex' -d ../hasil
+      - uses: actions/upload-artifact@v4
+        with: { name: CUSTOM_RYZU, path: hasil }
